@@ -4,6 +4,15 @@ import setuptools
 import importlib
 
 from pathlib import Path
+
+# Patch torch's CUDA_HOME detection before importing CUDAExtension
+# PyTorch caches CUDA_HOME at module import time, and its detection can fail
+# even when CUDA_HOME env var is correctly set
+import torch.utils.cpp_extension as cpp_ext
+if cpp_ext.CUDA_HOME is None and os.environ.get('CUDA_HOME'):
+    cpp_ext.CUDA_HOME = os.environ['CUDA_HOME']
+    print(f"Patched torch CUDA_HOME to: {cpp_ext.CUDA_HOME}")
+
 from torch.utils.cpp_extension import BuildExtension, CUDAExtension
 
 
