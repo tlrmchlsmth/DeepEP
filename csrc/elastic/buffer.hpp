@@ -18,6 +18,7 @@
 #include <pybind11/functional.h>
 
 #include <deep_ep/common/gin_resource_alloc_unordered.cuh>
+#include <deep_ep/common/qp_mapping_unordered.cuh>
 #include <deep_ep/impls/proxy_ring_unordered.cuh>
 #include <deep_ep/common/layout.cuh>
 #include <deep_ep/common/layout_unordered.cuh>
@@ -1361,6 +1362,22 @@ public:
         EP_HOST_ASSERT(num_topk_p2 == num_topk + 2);
         EP_HOST_ASSERT(src_metadata.is_cuda() and src_metadata.is_contiguous());
         EP_HOST_ASSERT(src_metadata.scalar_type() == torch::kInt);
+
+        // Combine can override dispatch's QP count. Only channel zero of each SM signals,
+        // and its local ID is always zero unless multiple SMs share data QPs.
+        if (nccl_context->use_unordered_hybrid_kernel and nccl_context->num_scaleout_ranks > 1) {
+            const int data_qps = std::max(1, num_qps - 1);
+            if (num_sms > data_qps) {
+                const int channels = token_metadata_at_forward.value().size(0);
+                EP_HOST_ASSERT(channels > 0 and channels % num_sms == 0);
+                const int channels_per_sm = channels / num_sms;
+                for (int sm = 0; sm < num_sms; ++sm) {
+                    const int id = comm::balanced_partition(sm * channels_per_sm, channels, data_qps).local;
+                    EP_HOST_ASSERT(id < nccl_context->gin_config_unordered.gin_indexed_signals_cnt and
+                                   "unordered combine exceeds the GIN signal budget per QP");
+                }
+            }
+        }
 
         // Check optional tensors
         if (topk_weights.has_value()) {
