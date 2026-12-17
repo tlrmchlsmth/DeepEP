@@ -778,6 +778,9 @@ public:
              const bool& use_tma_aligned_col_major_sf) const {
         // Check SM count
         EP_HOST_ASSERT(num_sms > 0);
+        // Unordered hybrid barriers use QP 0, so data needs a separate signal space.
+        if (nccl_context->use_unordered_hybrid_kernel and nccl_context->num_scaleout_ranks > 1)
+            EP_HOST_ASSERT(num_qps >= 2 and "unordered hybrid communication requires at least two QPs");
 
         // Zero padding only makes sense with expand mode
         EP_HOST_ASSERT(not do_zero_padding or do_expand);
@@ -1337,6 +1340,9 @@ public:
             const bool& use_expanded_layout) const {
         // Check SM count
         EP_HOST_ASSERT(num_sms > 0);
+        // Unordered hybrid barriers use QP 0, so data needs a separate signal space.
+        if (nccl_context->use_unordered_hybrid_kernel and nccl_context->num_scaleout_ranks > 1)
+            EP_HOST_ASSERT(num_qps >= 2 and "unordered hybrid communication requires at least two QPs");
 
         // Check data
         const auto [num_tokens, hidden] = get_shape<2>(x);
