@@ -85,9 +85,12 @@ public:
                                     args.num_topk,
                                     args.num_qps,
                                     args.num_timeout_cycles);
+            // Include the allocation in the JIT key so a smaller budget is checked independently.
+            if (args.unordered.has_value()) {
+                func_name.pop_back();
+                func_name = fmt::format("{}, {}, {}>", func_name, args.unordered->gin_indexed_signals_cnt, args.unordered->debug_checks);
+            }
         }
-        if (use_unordered_hybrid_kernel() and args.num_scaleout_ranks > 1)
-            func_name = append_unordered_debug_checks(func_name, args.unordered);
         return fmt::format(R"(
 #include <deep_ep/impls/{}.cuh>
 

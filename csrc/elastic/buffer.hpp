@@ -1437,6 +1437,8 @@ public:
             unordered_args = {
                 .token_map_at_dispatch = token_map_at_dispatch_ptr,
                 .num_combined_tokens = num_combined_tokens,
+                // Combine may use fewer active QPs than dispatch on the same allocation.
+                .gin_indexed_signals_cnt = nccl_context->gin_config_unordered.gin_indexed_signals_cnt,
                 .num_channels = num_channels,
                 .debug_checks = get_debug_check_mask()};
         }

@@ -91,7 +91,7 @@ template <bool kUseExpandedLayout, bool kAllowMultipleReduction,
           int kNumMaxTokensPerRank,
           int kNumExperts, int kNumTopk,
           int kNumQPs, int64_t kNumTimeoutCycles,
-          int kDebugChecks,
+          int kNumGinSignals, int kDebugChecks,
           int kNumScaleupRanksPerLane = math::constexpr_ceil_div(kNumScaleupRanks, 32),
           int kNumScaleupUpdateInterval = 3,
           int kBatchSize = comm::unordered::kNcclHasThreadPut ? EP_COMBINE_BATCH_SIZE : EP_COMBINE_SHARED_PUT_BATCH_SIZE,
@@ -121,6 +121,17 @@ hybrid_unordered_combine_impl(nv_bfloat16* x,
                     void* buffer, void* workspace,
                     const int scaleout_rank_idx, const int scaleup_rank_idx,
                     int num_reduced_tokens, const int num_combined_tokens) {
+    // Only the proxy signals, on channel zero of each SM. Check its exact mapping once per
+    // specialization so eager launches do not have to scan the SMs.
+    constexpr bool kProxySignalsFit = [] {
+        for (int sm = 0; sm < kNumSMs; ++sm) {
+            if (comm::channel_to_signal_id<kNumSMs, kNumQPs, kNumChannelsPerSM, true>(sm, 0) >= kNumGinSignals)
+                return false;
+        }
+        return true;
+    }();
+    EP_STATIC_ASSERT(kProxySignalsFit, "unordered combine exceeds the GIN signal budget per QP");
+
     // Utils
     const auto sm_idx = static_cast<int>(blockIdx.x);
     const auto thread_idx = static_cast<int>(threadIdx.x);

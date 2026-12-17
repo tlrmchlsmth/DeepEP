@@ -26,6 +26,8 @@ struct UnorderedCombineExtendedArgs {
     // Number of local tokens, i.e. the valid rows of `token_map_at_dispatch` (allocated for
     // `num_max_tokens_per_rank`), used to bound the iteration over it
     int num_combined_tokens;
+    // Per-context capacity for validating the combine proxy's signal IDs at JIT time.
+    int gin_indexed_signals_cnt;
     // GIN channel count, needed by the combine epilogue to correlate the landed data with the token location:
     // the unordered TX and RX layouts are the same, so copying into the user's tensor requires knowing where
     // the combine kernel placed each partial, which is tightly coupled to the combine internals
