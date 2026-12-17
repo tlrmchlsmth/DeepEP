@@ -795,8 +795,8 @@ class ElasticBuffer:
         # TODO: support this
         assert num_scaleout_topk == 0
 
-        # Get bandwidth
-        if rdma_gbs == 0 and self.num_rdma_ranks > 1:
+        # Direct mode sizes SMs from NVLink bandwidth even across physical RDMA ranks.
+        if rdma_gbs == 0 and self.num_scaleout_ranks > 1:
             rdma_gbs = get_rdma_gbs()
         if nvlink_gbs == 0:
             nvlink_gbs = get_nvlink_gbs()
